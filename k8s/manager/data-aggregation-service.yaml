@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-aggregation-service
+  namespace: manager
+  labels:
+    app: data-aggregation-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: data-aggregation-service
+  template:
+    metadata:
+      labels:
+        app: data-aggregation-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8091"
+    spec:
+      serviceAccountName: manager-service-account
+      containers:
+        - name: app
+          image: <ECR_REGISTRY>/data-aggregation-service:<IMAGE_TAG>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8091
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8091
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8091
+            initialDelaySeconds: 40
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 600m
+              memory: 1024Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-aggregation-service
+  namespace: manager
+spec:
+  selector:
+    app: data-aggregation-service
+  ports:
+    - name: http
+      port: 8091
+      targetPort: 8091
+

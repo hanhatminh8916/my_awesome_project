@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: master-data-service
+  namespace: manager
+  labels:
+    app: master-data-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: master-data-service
+  template:
+    metadata:
+      labels:
+        app: master-data-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8096"
+    spec:
+      serviceAccountName: manager-service-account
+      containers:
+        - name: app
+          image: <ECR_REGISTRY>/master-data-service:<IMAGE_TAG>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8096
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8096
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8096
+            initialDelaySeconds: 40
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: master-data-service
+  namespace: manager
+spec:
+  selector:
+    app: master-data-service
+  ports:
+    - name: http
+      port: 8096
+      targetPort: 8096

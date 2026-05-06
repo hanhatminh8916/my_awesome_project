@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent1-postgres-init
+  namespace: agent1
+data:
+  init.sql: |
+    CREATE DATABASE agent1_inventory;
+    CREATE DATABASE agent1_sales;
+    CREATE DATABASE agent1_products;
+    CREATE DATABASE agent1_revenue;
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent1-postgres
+  namespace: agent1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent1-postgres
+  template:
+    metadata:
+      labels:
+        app: agent1-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: app
+            - name: POSTGRES_PASSWORD
+              value: app
+            - name: POSTGRES_DB
+              value: postgres
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U app -d postgres
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U app -d postgres
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+            - name: init-sql
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: pgdata
+          emptyDir: {}
+        - name: init-sql
+          configMap:
+            name: agent1-postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent1-postgres
+  namespace: agent1
+spec:
+  selector:
+    app: agent1-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

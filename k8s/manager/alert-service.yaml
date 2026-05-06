@@ -1,0 +1,151 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-service
+  namespace: manager
+  labels:
+    app: alert-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alert-service
+  template:
+    metadata:
+      labels:
+        app: alert-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8093"
+    spec:
+      serviceAccountName: manager-service-account
+      containers:
+        - name: app
+          image: <ECR_REGISTRY>/alert-service:<IMAGE_TAG>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8093
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: ALERT_SCHEDULER_CRON
+              value: "0 * * * * *"
+            - name: ALERT_EMAIL_COOLDOWN_SECONDS
+              value: "600"
+            - name: PROMETHEUS_URL
+              value: http://prometheus.monitoring.svc.cluster.local:9090
+            - name: ALERT_PROMETHEUS_QUERIES_0
+              value: up{namespace=~"agent1|agent2|manager"} == 0
+            - name: ALERT_PROMETHEUS_QUERIES_1
+              value: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            - name: ALERT_PROMETHEUS_QUERIES_2
+              value: max by(namespace,app,pod,job) (max_over_time(system_cpu_usage{namespace=~"agent1|agent2|manager"}[1m])) > bool 0.75
+            - name: ALERT_PROMETHEUS_QUERIES_3
+              value: max(max_over_time(jvm_memory_used_bytes{area="heap",namespace=~"agent1|agent2|manager"}[5m]) / max_over_time(jvm_memory_max_bytes{area="heap",namespace=~"agent1|agent2|manager"}[5m]))
+            - name: OPENSEARCH_URL
+              value: http://opensearch.monitoring.svc.cluster.local:9200
+            - name: OPENSEARCH_INDEX_PATTERN
+              value: logstash-*
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-config
+                  key: SMTP_HOST
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-config
+                  key: SMTP_PORT
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-config
+                  key: SMTP_USERNAME
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-config
+                  key: SMTP_PASSWORD
+            - name: SMTP_AUTH
+              value: "true"
+            - name: SMTP_STARTTLS
+              value: "true"
+            - name: ALERT_MAIL_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-config
+                  key: SMTP_FROM
+            - name: ALERT_MAIL_TO
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-config
+                  key: SMTP_TO
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openai-api
+                  key: OPENAI_API_KEY
+            - name: OPENAI_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: openai-api
+                  key: OPENAI_MODEL
+            - name: OPENAI_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openai-api
+                  key: OPENAI_BASE_URL
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8093
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8093
+            initialDelaySeconds: 40
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 700m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert-service
+  namespace: manager
+spec:
+  selector:
+    app: alert-service
+  ports:
+    - name: http
+      port: 8093
+      targetPort: 8093
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: alert-service
+  namespace: manager
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: alert-service
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+

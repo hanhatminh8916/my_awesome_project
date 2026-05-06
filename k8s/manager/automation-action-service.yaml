@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: automation-action-service
+  namespace: manager
+  labels:
+    app: automation-action-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: automation-action-service
+  template:
+    metadata:
+      labels:
+        app: automation-action-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8094"
+    spec:
+      serviceAccountName: manager-service-account
+      containers:
+        - name: app
+          image: <ECR_REGISTRY>/automation-action-service:<IMAGE_TAG>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8094
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8094
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8094
+            initialDelaySeconds: 40
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: automation-action-service
+  namespace: manager
+spec:
+  selector:
+    app: automation-action-service
+  ports:
+    - name: http
+      port: 8094
+      targetPort: 8094

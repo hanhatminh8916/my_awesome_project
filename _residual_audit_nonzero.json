@@ -1,0 +1,37 @@
+[
+  {
+    "Region": "us-east-1",
+    "Resource": "EKS clusters",
+    "Count": 1
+  },
+  {
+    "Region": "us-east-1",
+    "Resource": "EC2 instances (active/stopped)",
+    "Count": 6
+  },
+  {
+    "Region": "us-east-1",
+    "Resource": "Auto Scaling groups",
+    "Count": 2
+  },
+  {
+    "Region": "us-east-1",
+    "Resource": "ELBv2 load balancers",
+    "Count": 1
+  },
+  {
+    "Region": "us-east-1",
+    "Resource": "NAT gateways (avail/pending/failed)",
+    "Count": 1
+  },
+  {
+    "Region": "us-east-1",
+    "Resource": "Elastic IPs",
+    "Count": 3
+  },
+  {
+    "Region": "us-east-1",
+    "Resource": "ECR repositories",
+    "Count": 15
+  }
+]

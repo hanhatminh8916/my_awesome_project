@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent1
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent2
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: manager
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring

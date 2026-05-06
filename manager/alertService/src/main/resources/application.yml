@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: alertService
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:false}
+          starttls:
+            enable: ${SMTP_STARTTLS:false}
+
+server:
+  port: 8093
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+  logstash:
+    host: ${LOGSTASH_HOST:localhost}
+    port: ${LOGSTASH_PORT:5000}
+
+alert:
+  scheduler:
+    enabled: ${ALERT_SCHEDULER_ENABLED:true}
+    cron: ${ALERT_SCHEDULER_CRON:0 */5 * * * *}
+  prometheus:
+    base-url: ${PROMETHEUS_URL:http://prometheus.monitoring.svc.cluster.local:9090}
+    queries:
+      - count(up{namespace=~"agent1|agent2|manager"} == 0)
+      - sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+      - avg(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))
+      - avg(rate(container_cpu_usage_seconds_total{container!="",pod!=""}[5m]))
+  open-search:
+    base-url: ${OPENSEARCH_URL:http://opensearch.monitoring.svc.cluster.local:9200}
+    index-pattern: ${OPENSEARCH_INDEX_PATTERN:logstash-*}
+    lookback-window: ${OPENSEARCH_LOOKBACK:5m}
+  llm:
+    provider: ${LLM_PROVIDER:openai}
+    model: ${OPENAI_MODEL:gpt-4o-mini}
+    endpoint: ${OPENAI_BASE_URL:https://api.openai.com}
+    api-key: ${OPENAI_API_KEY:}
+    timeout-ms: ${LLM_TIMEOUT_MS:12000}
+  mail:
+    from: ${ALERT_MAIL_FROM:alerts@example.local}
+    to: ${ALERT_MAIL_TO:ops@example.local}
+    subject-prefix: ${ALERT_MAIL_SUBJECT_PREFIX:[ALERT]}

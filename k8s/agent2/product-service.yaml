@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent2-product-service
+  namespace: agent2
+  labels:
+    app: agent2-product-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent2-product-service
+  template:
+    metadata:
+      labels:
+        app: agent2-product-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8184"
+    spec:
+      serviceAccountName: agent2-service-account
+      containers:
+        - name: app
+          image: <ECR_REGISTRY>/agent2-product-service:<IMAGE_TAG>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8184
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_PORT
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://$(DB_HOST):$(DB_PORT)/agent2_products
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_USERNAME
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_PASSWORD
+            - name: INVENTORY_SERVICE_URL
+              value: http://agent2-inventory-service:8181
+            - name: ORDER_SERVICE_URL
+              value: http://agent2-order-service:8182
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8184
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8184
+            initialDelaySeconds: 40
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent2-product-service
+  namespace: agent2
+spec:
+  selector:
+    app: agent2-product-service
+  ports:
+    - port: 8184
+      targetPort: 8184
+      name: http
+
